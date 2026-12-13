@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../SSHPaste.Core/SSHPaste.Core.csproj" />
+    <InternalsVisibleTo Include="SSHPaste.Lab.Tests" />
+    <EmbeddedResource Include="Remote/*.sh" />
+  </ItemGroup>
+</Project>

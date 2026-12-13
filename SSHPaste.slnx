@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SSHPaste.Core/SSHPaste.Core.csproj" />
+    <Project Path="src/SSHPaste/SSHPaste.csproj" />
+  </Folder>
+</Solution>

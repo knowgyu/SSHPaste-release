@@ -1,0 +1,65 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using SSHPaste.Core;
+
+namespace SSHPaste;
+
+internal sealed record Entry(Route Route, string Home, string Ip, DateTimeOffset Prepared);
+
+internal sealed class Remote(string folder, Ssh ssh, TimeProvider clock)
+{
+    readonly string file = Path.Combine(folder,"servers.json");
+    readonly object sync = new();
+
+    static string Script(string name)
+    {
+        using var stream = typeof(Remote).Assembly.GetManifestResourceStream($"SSHPaste.Remote.{name}.sh")!;
+        return new StreamReader(stream).ReadToEnd() + "\n";
+    }
+
+    public Dictionary<string,Entry> Load()
+    {
+        lock (sync)
+            return File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string,Entry>>(File.ReadAllText(file))! : [];
+    }
+
+    public async Task Undo(Entry entry)
+    {
+        if (!System.Net.IPAddress.TryParse(entry.Ip,out _) ||
+            Hook.Parse(["notify",entry.Route.Host,entry.Route.User,entry.Route.Port.ToString()]) != entry.Route) return;
+        string common = Script("common");
+        string snapshot = await ssh.Run(entry.Route,common+"snapshot",default);
+        var edit = Bindings.Plan(snapshot == "-" ? null : Encoding.UTF8.GetString(Convert.FromBase64String(snapshot)),true);
+        await ssh.Run(entry.Route, common + $"address='{entry.Ip}'\nedit={edit}\nexpected='{snapshot}'\n" +
+            Script("undo"),default);
+    }
+
+    public async Task<Entry> Prepare(Route route, string token, CancellationToken ct)
+    {
+        var common = Script("common");
+        var script = common;
+        var known = Load().GetValueOrDefault(route.Key);
+        if (known == null)
+        {
+            var snapshot = await ssh.Run(route, common + "if [ -e \"$shim\" ]; then owned || exit 20; fi\nsnapshot", ct);
+            var edit = Bindings.Plan(snapshot == "-" ? null : Encoding.UTF8.GetString(Convert.FromBase64String(snapshot)),false);
+            if (edit == Edit.Conflict) throw new RemoteFailure(23);
+            var shim = Script("xclip").Replace("@OWNER@",Environment.UserName.ReplaceLineEndings(" "));
+            script += $"edit={edit}\nexpected='{snapshot}'\n" + Script("prepare").Replace("@SHIM@",shim);
+        }
+        var result = await ssh.Run(route,script + $"token={token}\n" + Script("refresh"),ct);
+        var lines = result.Split('\n');
+        if (lines.Length != 2 || !Regex.IsMatch(lines[0],@"^/[\w./-]+$") ||
+            !System.Net.IPAddress.TryParse(lines[1],out _)) throw new InvalidDataException();
+        var entry = new Entry(route, lines[0], lines[1], known?.Prepared ?? clock.GetUtcNow());
+        lock (sync)
+        {
+            var all = Load();
+            all[route.Key] = entry;
+            File.WriteAllText(file+".new",JsonSerializer.Serialize(all));
+            File.Move(file+".new",file,true);
+        }
+        return entry;
+    }
+}
