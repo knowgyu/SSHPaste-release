@@ -12,7 +12,8 @@ internal sealed class LocalServer : IDisposable
     readonly Func<Func<byte[]?>, Task<byte[]?>> dispatch;
     readonly Func<bool> paused, terminal;
     readonly Func<byte[]?> read;
-    readonly Action<int> notice;
+    readonly Action<int> notice; // 보낸 크기, 아니면 아래 값
+    public const int NotTerminal = 0, NoImage = -1;
     readonly SemaphoreSlim slots = new(8);
     public string Token { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -73,8 +74,11 @@ internal sealed class LocalServer : IDisposable
                     if (ct.IsCancellationRequested) return null;
                     bool stopped = paused();
                     bool foreground = !stopped && terminal();
-                    if (!stopped && !foreground) notice(0);
-                    return Response.Status(valid, stopped, foreground, true) == 200 ? read() : null;
+                    if (!stopped && !foreground) notice(NotTerminal);
+                    if (Response.Status(valid, stopped, foreground, true) != 200) return null;
+                    var data = read();
+                    if (data is not { Length: > 0 }) notice(NoImage);
+                    return data;
                 }).WaitAsync(ct);
                 status = Response.Status(valid, false, true, png is { Length: > 0 });
                 if (status == 200) body = image ? png! : "TARGETS\nimage/png\n"u8.ToArray();
@@ -82,7 +86,7 @@ internal sealed class LocalServer : IDisposable
             string reason = status switch { 200 => "OK", 204 => "No Content", _ => "Forbidden" };
             string type = image ? "image/png" : "text/plain";
             await stream.WriteAsync(Encoding.ASCII.GetBytes(
-                $"HTTP/1.0 {status} {reason}\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\n\r\n"), ct);
+                $"HTTP/1.0 {status} {reason}\r\nConnection: close\r\nContent-Type: {type}\r\nContent-Length: {body.Length}\r\n\r\n"), ct);
             await stream.WriteAsync(body, ct);
             if (image && status == 200) notice(body.Length);
         }

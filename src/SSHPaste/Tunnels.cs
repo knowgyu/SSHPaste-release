@@ -3,7 +3,8 @@ using SSHPaste.Core;
 namespace SSHPaste;
 
 internal sealed class Tunnels(Ssh ssh, Remote remote, Func<string,LocalServer> serve,
-    Action<Route,string> status, Action<Route,int> warn, TimeProvider clock) : IDisposable
+    Action<Route,string> status, Action<Route,int> warn, TimeProvider clock,
+    Action<Route>? reconnect = null) : IDisposable
 {
     readonly Dictionary<string,CancellationTokenSource> active = [];
     readonly HashSet<(string,int)> warned = [];
@@ -58,6 +59,7 @@ internal sealed class Tunnels(Ssh ssh, Remote remote, Func<string,LocalServer> s
                 {
                     failures = 0;
                     status(route,"연결됨");
+                    if (entry.Fresh) reconnect?.Invoke(route);
                 },open.Token);
             }
             catch (RemoteFailure e) when (e.Code is 14 or 20 or 23 or 10)

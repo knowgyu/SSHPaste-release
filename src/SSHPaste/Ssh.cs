@@ -95,7 +95,8 @@ internal sealed class Ssh : IDisposable
     public async Task Forward(Route route, string socket, int port, Action ready, CancellationToken ct)
     {
         using var p = Start(route,[..WithoutForwards(),"-v","-N","-o","ExitOnForwardFailure=yes","-o","ServerAliveInterval=15",
-            "-o","ServerAliveCountMax=3","-R",$"{socket}:127.0.0.1:{port}",route.Host]);
+            // 통로 이름에 IPv6 주소의 콜론이 있을 수 있어서 대괄호로 감싼다.
+            "-o","ServerAliveCountMax=3","-R",$"[{socket}]:127.0.0.1:{port}",route.Host]);
         using var stop = ct.Register(() => Kill(p));
         p.StandardInput.Close();
         var drain = p.StandardOutput.BaseStream.CopyToAsync(Stream.Null);

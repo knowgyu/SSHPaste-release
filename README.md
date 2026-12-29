@@ -2,7 +2,7 @@
 
 Windows에서 캡처한 이미지를 **SSH로 접속한 Ubuntu 서버의 Claude Code**에 `Alt+V`로 바로 붙여 넣게 해 주는 작은 트레이 도구입니다.
 
-**[⬇ Windows x64 다운로드 (0.1.2)](https://github.com/knowgyu/SSHPaste-release/releases/latest/download/SSHPaste-win-x64.zip)** · [릴리즈 노트와 SHA-256](https://github.com/knowgyu/SSHPaste-release/releases/latest)
+**[⬇ Windows x64 다운로드 (0.1.3)](https://github.com/knowgyu/SSHPaste-release/releases/latest/download/SSHPaste-win-x64.zip)** · [릴리즈 노트와 SHA-256](https://github.com/knowgyu/SSHPaste-release/releases/latest)
 
 ```
 ssh optimus  →  claude  →  (Win+Shift+S로 캡처)  →  Alt+V  →  [Image #1]
@@ -14,14 +14,14 @@ ssh optimus  →  claude  →  (Win+Shift+S로 캡처)  →  Alt+V  →  [Image 
 
 1. ZIP을 개인 폴더(예: `%LOCALAPPDATA%\Programs`)에 풀고 `SSHPaste\SSHPaste.exe`를 실행합니다.
 2. 처음 한 번 "SSH 설정에 접속 알림 훅을 추가할까요?"라고 묻습니다. **예**를 누르세요. 트레이에 아이콘이 생기고, 다음부터는 Windows를 켤 때 자동으로 실행됩니다.
-3. Windows Terminal에서 평소처럼 `ssh 서버이름`으로 접속하고 `claude`를 실행합니다.
+3. Windows Terminal이나 PowerShell 창에서 평소처럼 `ssh 서버이름`으로 접속하고 `claude`를 실행합니다.
 4. 화면을 캡처한 뒤 Claude Code에서 `Alt+V`를 누르면 `[Image #1]`이 붙습니다.
 
 처음 접속한 서버는 준비하는 데 1초 정도 걸립니다. 그 사이에 누른 `Alt+V`는 이미지 없음으로 끝날 수 있으니 한 번 더 눌러 주세요. 그래도 안 되면 서버에서 나갔다가 다시 접속해 보세요. 서버에 `~/.local/bin` 폴더가 없었다면 새로 접속해야 적용되고, tmux는 새 세션을 열어야 합니다.
 
 ## 필요한 것
 
-- Windows 10/11 x64, Windows Terminal, Windows에 기본으로 들어 있는 OpenSSH(`ssh.exe`)
+- Windows 10/11 x64, Windows Terminal이나 PowerShell·cmd 기본 창, Windows에 기본으로 들어 있는 OpenSSH(`ssh.exe`)
 - 비밀번호 없이 접속되는 서버: `~/.ssh/config`의 별칭 또는 주소 접속, 키 인증
 - 서버: Linux, Claude Code, 그리고 `curl`·`python3`·`perl` 중 하나 (Ubuntu에는 기본으로 있습니다)
 - 서버의 SSH 포워딩이 켜져 있어야 합니다. 대부분 기본값으로 켜져 있습니다.
@@ -44,7 +44,7 @@ flowchart LR
 1. `ssh 서버이름`을 실행하면 SSH 설정 맨 위의 훅이 트레이 앱에 "이 서버에 접속함"을 알려 줍니다. 접속 자체는 평소와 똑같습니다.
 2. 처음 보는 서버면 트레이 앱이 서버를 준비하고, 화면에 보이지 않는 SSH 통로를 하나 열어 둡니다.
 3. Claude Code에서 `Alt+V`를 누르면 Claude Code가 클립보드를 읽으려고 `xclip`을 부릅니다. 서버에 넣어 둔 `xclip`이 통로를 따라 Windows에 이미지를 요청합니다.
-4. 트레이 앱은 **Windows Terminal을 보고 있을 때만** 클립보드의 이미지를 PNG로 보냅니다. 글자는 보내지 않습니다.
+4. 트레이 앱은 **터미널 창(Windows Terminal, PowerShell·cmd 기본 창)을 보고 있을 때만** 클립보드의 이미지를 PNG로 보냅니다. 글자는 보내지 않습니다.
 
 `Alt+V`를 누른 그 서버가 직접 요청하기 때문에, 탭이 여러 개거나 tmux 안이어도 맞는 서버로 갑니다.
 
@@ -93,7 +93,7 @@ SSHPaste를 쓰지 않는 동료에게는 `Alt+V`가 지금처럼 "이미지 없
 <summary>보안에서 알아둘 점</summary>
 
 - **0.1.1 이하를 쓰고 있다면 꼭 업데이트하세요.** Git에 들어 있는 `ssh`로 악성 저장소 주소를 `git clone`하면 PC에서 명령이 실행될 수 있었습니다. 0.1.2를 한 번 실행하면 SSH 설정의 해당 줄도 고쳐집니다.
-- Windows Terminal이 맨 앞에 있는 동안에는, 접속한 서버의 내 계정이나 관리자 권한으로 도는 프로그램이 `Alt+V` 없이도 클립보드의 **이미지**를 요청할 수 있습니다. 글자는 나가지 않고, 이미지를 보낼 때마다 알림이 뜹니다. 믿을 수 없는 서버에서는 **일시 정지**를 쓰세요.
+- 터미널 창이 맨 앞에 있는 동안에는, 접속한 서버의 내 계정이나 관리자 권한으로 도는 프로그램이 `Alt+V` 없이도 클립보드의 **이미지**를 요청할 수 있습니다. 글자는 나가지 않고, 이미지를 보낼 때마다 알림이 뜹니다. 믿을 수 없는 서버에서는 **일시 정지**를 쓰세요.
 - 키로 접속하는 Linux 서버라면 어디든 자동으로 준비합니다. SSH 접속을 끝내도 앱이 켜져 있는 동안 통로는 유지됩니다.
 
 </details>

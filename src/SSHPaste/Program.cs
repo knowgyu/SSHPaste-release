@@ -47,7 +47,8 @@ internal sealed class Tray : ApplicationContext
         {
             if (size > 0) Desktop.Log(folder, host, size);
             if (alerts.Checked) icon.ShowBalloonTip(2000, "SSHPaste",
-                size == 0 ? "Windows Terminal이 전경 창이 아니어서 거절함" :
+                size == LocalServer.NotTerminal ? "터미널 창이 맨 앞에 없어서 이미지를 보내지 않음" :
+                size == LocalServer.NoImage ? "클립보드에 보낼 이미지가 없음" :
                 $"{host}에 이미지 보냄 ({(size + 1023) / 1024} KB)", ToolTipIcon.Info);
         }));
 
@@ -78,6 +79,9 @@ internal sealed class Tray : ApplicationContext
         icon.ShowBalloonTip(2000,"SSHPaste",route.Host + " " + reason,ToolTipIcon.Warning);
     }
 
+    void Reconnect(Route route) => icon.ShowBalloonTip(5000,"SSHPaste",
+        $"{route.Host} 준비 끝. 서버에서 나갔다가 다시 접속하면 Alt+V를 쓸 수 있습니다.",ToolTipIcon.Info);
+
     void Power(object sender, PowerModeChangedEventArgs e)
     {
         if (e.Mode == PowerModes.Resume) ui.BeginInvoke(tunnels.Resume);
@@ -102,7 +106,7 @@ internal sealed class Tray : ApplicationContext
         ui.CreateControl();
         Directory.CreateDirectory(folder);
         remote = new Remote(folder,ssh,TimeProvider.System);
-        tunnels = new Tunnels(ssh,remote,Serve,Status,Warn,TimeProvider.System);
+        tunnels = new Tunnels(ssh,remote,Serve,Status,Warn,TimeProvider.System,Reconnect);
         string choice = Path.Combine(folder,"hook");
         var startup = Installation.Login;
         bool first = !File.Exists(choice);

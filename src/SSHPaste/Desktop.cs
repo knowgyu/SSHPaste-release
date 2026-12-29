@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using SSHPaste.Core;
 
 namespace SSHPaste;
 
@@ -8,6 +9,7 @@ internal static class Desktop
 {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, [Out] char[] name, int size);
 
     public static bool Terminal()
     {
@@ -16,7 +18,8 @@ internal static class Desktop
             var hwnd = GetForegroundWindow();
             if (hwnd == 0 || GetWindowThreadProcessId(hwnd, out var pid) == 0) return false;
             using var p = Process.GetProcessById((int)pid);
-            return p.ProcessName.Equals("WindowsTerminal", StringComparison.OrdinalIgnoreCase);
+            var name = new char[256];
+            return Response.Terminal(p.ProcessName, new string(name, 0, GetClassName(hwnd, name, name.Length)));
         }
         catch { return false; }
     }
@@ -31,7 +34,8 @@ internal static class Desktop
                 var bytes = png.ToArray();
                 if (bytes.AsSpan().StartsWith(new byte[] {137,80,78,71,13,10,26,10})) return bytes;
             }
-            if (data?.GetData(DataFormats.Bitmap, false) is not Bitmap image) return null;
+            // GetData(Bitmap)은 다른 프로그램이 넣은 비트맵(Print Screen 등)에 null을 준다.
+            if (Clipboard.GetImage() is not { } image) return null;
             using (image)
             using (var output = new MemoryStream())
             {

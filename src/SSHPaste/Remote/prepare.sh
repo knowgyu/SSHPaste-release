@@ -1,3 +1,4 @@
+[ -d "$bin" ] || fresh=fresh
 mkdir -p "$bin" "$HOME/.claude" "$base"
 if [ -e "$shim" ]; then
     owned || exit 20

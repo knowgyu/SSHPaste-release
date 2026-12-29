@@ -5,7 +5,11 @@ using SSHPaste.Core;
 
 namespace SSHPaste;
 
-internal sealed record Entry(Route Route, string Home, string Ip, DateTimeOffset Prepared);
+internal sealed record Entry(Route Route, string Home, string Ip, DateTimeOffset Prepared)
+{
+    // ~/.local/bin을 방금 만들었다. 이미 열려 있던 셸의 PATH에는 없어서 다시 접속해야 한다.
+    [System.Text.Json.Serialization.JsonIgnore] public bool Fresh { get; init; }
+}
 
 internal sealed class Remote(string folder, Ssh ssh, TimeProvider clock)
 {
@@ -61,9 +65,9 @@ internal sealed class Remote(string folder, Ssh ssh, TimeProvider clock)
         }
         var result = await ssh.Run(route,script + $"token={token}\n" + Script("refresh"),ct);
         var lines = result.Split('\n');
-        if (lines.Length != 2 || !Regex.IsMatch(lines[0],@"^/[\w./-]+$") ||
+        if (lines.Length is not (2 or 3) || !Regex.IsMatch(lines[0],@"^/[\w./-]+$") ||
             !System.Net.IPAddress.TryParse(lines[1],out _)) throw new InvalidDataException();
-        var entry = new Entry(route, lines[0], lines[1], known?.Prepared ?? clock.GetUtcNow());
+        var entry = new Entry(route, lines[0], lines[1], known?.Prepared ?? clock.GetUtcNow()) { Fresh = lines.Length == 3 };
         lock (sync)
         {
             var all = Load();

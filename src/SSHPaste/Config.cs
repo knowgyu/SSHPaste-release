@@ -31,7 +31,7 @@ internal sealed class Config(string path, string exe)
     {
         var (original,encoding) = Read(path);
         var safe = install ? SafePath(exe) : "";
-        if (safe == null) return;
+        if (safe == null) throw new ArgumentException();
         safe = encoding.GetString(Utf8.GetBytes(safe));
         var changed = install ? Hook.Put(original,safe) : Hook.Remove(original);
         if (changed == original) return;
