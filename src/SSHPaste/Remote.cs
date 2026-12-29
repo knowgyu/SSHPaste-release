@@ -27,7 +27,7 @@ internal sealed class Remote(string folder, Ssh ssh, TimeProvider clock)
     public async Task Undo(Entry entry)
     {
         if (!System.Net.IPAddress.TryParse(entry.Ip,out _) ||
-            Hook.Parse(["notify",entry.Route.Host,entry.Route.User,entry.Route.Port.ToString()]) != entry.Route) return;
+            Route.Create(entry.Route.Host,entry.Route.User,entry.Route.Port.ToString()) != entry.Route) return;
         string common = Script("common");
         string snapshot = await ssh.Run(entry.Route,common+"snapshot",default);
         var edit = Bindings.Plan(snapshot == "-" ? null : Encoding.UTF8.GetString(Convert.FromBase64String(snapshot)),true);

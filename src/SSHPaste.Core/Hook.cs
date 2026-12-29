@@ -26,7 +26,8 @@ public static class Hook
         if (body.Contains(Begin) || body.Contains(End) || exe.IndexOfAny(['%','"','\n','\r']) >= 0)
             throw new ArgumentException();
         var nl = body.Contains("\r\n") ? "\r\n" : "\n";
-        var command = $"Match final exec \"{exe.Replace('\\','/')} notify %n %r %p\"";
+        // 주소나 사용자 이름(%n, %r)을 넣지 않는다. ssh가 이 줄을 셸로 실행해서 악성 주소가 명령이 될 수 있다.
+        var command = $"Match final exec \"{exe.Replace('\\','/')} notify\"";
         return body.Insert(body.StartsWith('\ufeff') ? 1 : 0,
             string.Join(nl,Begin,command,"Match all",End,""));
     }
@@ -35,12 +36,4 @@ public static class Hook
     public static string WithoutForwards(string text) => Regex.Replace(text,
         @"^[ \t]*(LocalForward|RemoteForward|DynamicForward)[ \t=][^\n]*(\n|\z)","",
         RegexOptions.Multiline | RegexOptions.IgnoreCase);
-
-    public static Route? Parse(string[] args)
-    {
-        static bool Safe(string s) => s.Length is > 0 and <= 255 && s[0] != '-' &&
-            s.All(c => char.IsLetterOrDigit(c) || "._-:".Contains(c));
-        return args is ["notify",var host,var user,var raw] && Safe(host) && Safe(user) &&
-            ushort.TryParse(raw,out var port) && port > 0 ? new(host,user,port) : null;
-    }
 }

@@ -2,7 +2,7 @@
 
 Windows에서 캡처한 이미지를 **SSH로 접속한 Ubuntu 서버의 Claude Code**에 `Alt+V`로 바로 붙여 넣게 해 주는 작은 트레이 도구입니다.
 
-**[⬇ Windows x64 다운로드 (0.1.1)](https://github.com/knowgyu/SSHPaste-release/releases/latest/download/SSHPaste-win-x64.zip)** · [릴리즈 노트와 SHA-256](https://github.com/knowgyu/SSHPaste-release/releases/latest)
+**[⬇ Windows x64 다운로드 (0.1.2)](https://github.com/knowgyu/SSHPaste-release/releases/latest/download/SSHPaste-win-x64.zip)** · [릴리즈 노트와 SHA-256](https://github.com/knowgyu/SSHPaste-release/releases/latest)
 
 ```
 ssh optimus  →  claude  →  (Win+Shift+S로 캡처)  →  Alt+V  →  [Image #1]
@@ -10,7 +10,25 @@ ssh optimus  →  claude  →  (Win+Shift+S로 캡처)  →  Alt+V  →  [Image 
 
 평소 접속 방법은 그대로입니다. 새로 배울 명령, 단축키, 설정 화면은 없습니다.
 
-## 바로 써보기
+## AI에게 설치 맡기기
+
+**내 Windows PC**에서 도는 Claude Code 같은 AI에게 아래를 그대로 붙여 넣으세요. `서버이름`만 평소 `ssh` 뒤에 쓰는 이름으로 바꾸면 됩니다.
+
+```text
+https://raw.githubusercontent.com/knowgyu/SSHPaste-release/main/AI-INSTALL.md 를 읽고, 그 순서대로 이 PC에 SSHPaste를 설치하고 서버이름 에서 되는지 확인해 줘.
+```
+
+직접 누를 것은 처음 뜨는 창의 **예**와, 마지막에 캡처해서 `Alt+V`를 눌러 보는 것뿐입니다. 비밀번호로만 접속하는 서버라면 키를 등록할 때 비밀번호를 한 번 직접 입력합니다.
+
+## 직접 설치하기
+
+PowerShell에서 한 줄을 실행하면 내려받아 검사하고 실행까지 합니다. 업데이트도 같은 줄입니다.
+
+```powershell
+irm https://raw.githubusercontent.com/knowgyu/SSHPaste-release/main/install.ps1 | iex
+```
+
+ZIP으로 설치하려면 다음 순서를 따르세요.
 
 1. ZIP을 개인 폴더(예: `%LOCALAPPDATA%\Programs`)에 풀고 `SSHPaste\SSHPaste.exe`를 실행합니다.
 2. 처음 한 번 "SSH 설정에 접속 알림 훅을 추가할까요?"라고 묻습니다. **예**를 누르세요. 트레이에 아이콘이 생기고, 다음부터는 Windows를 켤 때 자동으로 실행됩니다.
@@ -90,10 +108,19 @@ SSHPaste를 쓰지 않는 동료에게는 `Alt+V`가 지금처럼 "이미지 없
 </details>
 
 <details>
+<summary>보안에서 알아둘 점</summary>
+
+- **0.1.1 이하를 쓰고 있다면 꼭 업데이트하세요.** Git에 들어 있는 `ssh`로 악성 저장소 주소를 `git clone`하면 PC에서 명령이 실행될 수 있었습니다. 0.1.2를 한 번 실행하면 SSH 설정의 해당 줄도 고쳐집니다.
+- Windows Terminal이 맨 앞에 있는 동안에는, 접속한 서버의 내 계정이나 관리자 권한으로 도는 프로그램이 `Alt+V` 없이도 클립보드의 **이미지**를 요청할 수 있습니다. 글자는 나가지 않고, 이미지를 보낼 때마다 알림이 뜹니다. 믿을 수 없는 서버에서는 **일시 정지**를 쓰세요.
+- 키로 접속하는 Linux 서버라면 어디든 자동으로 준비합니다. SSH 접속을 끝내도 앱이 켜져 있는 동안 통로는 유지됩니다.
+
+</details>
+
+<details>
 <summary>지원하지 않는 환경</summary>
 
 - 비밀번호를 입력해야 접속되는 서버 (트레이 메뉴에 **키 인증 필요**라고 나옵니다)
-- VS Code Remote-SSH, MobaXterm 내장 SSH
+- VS Code Remote-SSH, MobaXterm 내장 SSH, Git Bash의 `ssh` (Windows 기본 `ssh`를 써야 합니다)
 - 중간 서버(ProxyJump)를 거치는 접속에서 같은 계정을 여러 사람이 쓰는 경우
 - 주소로 접속하면서 `-i 키파일`을 따로 지정하는 경우 (기본 키나 `~/.ssh/config`의 키는 됩니다)
 - Codex CLI (다음 버전에서 경로 입력 방식으로 지원할 예정입니다)
@@ -103,7 +130,7 @@ SSHPaste를 쓰지 않는 동료에게는 `Alt+V`가 지금처럼 "이미지 없
 <details>
 <summary>업데이트와 제거</summary>
 
-- **업데이트:** 트레이에서 **끝내기**를 누른 뒤 새 ZIP을 같은 폴더에 덮어 풀고 실행합니다.
+- **업데이트:** 위의 PowerShell 한 줄을 다시 실행합니다. ZIP으로 설치했다면 트레이에서 **끝내기**를 누른 뒤 새 ZIP을 같은 폴더에 덮어 풀고 실행합니다.
 - **제거:** 트레이 메뉴의 **SSHPaste 제거**를 누릅니다. 내 PC의 SSH 설정을 원래대로 돌리고, 시작 프로그램에서 빼고, SSHPaste를 썼던 서버마다 접속해 내 통로 파일과 토큰을 지웁니다. 그 서버를 쓰는 다른 PC가 없으면 `xclip`과 `Alt+V` 한 줄도 지웁니다. 그때 접속되지 않은 서버에 남은 파일은 해가 없습니다.
 
 </details>

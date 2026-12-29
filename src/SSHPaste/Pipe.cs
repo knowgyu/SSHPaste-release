@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO.Pipes;
 using System.Text;
 using SSHPaste.Core;
@@ -14,13 +15,21 @@ internal static class Pipe
 
     public static void Send(string[] args)
     {
-        if (args[0] == "notify" && Environment.GetEnvironmentVariable(Own) != null) return;
+        bool notify = args[0] == "notify";
+        if (notify && Environment.GetEnvironmentVariable(Own) != null) return;
         try
         {
             if (!WaitNamedPipe(@"\\.\pipe\"+Name,50)) return;
+            var line = args[0];
+            if (notify)
+            {
+                if (Caller.Find() is not {} target) return;
+                line = string.Join('\t',target.Host,target.User,target.Port,target.Config);
+                if (line.Contains('\n')) return;
+            }
             using var pipe = new NamedPipeClientStream(".",Name,PipeDirection.Out,PipeOptions.CurrentUserOnly);
             pipe.Connect(0);
-            pipe.Write(Encoding.UTF8.GetBytes(string.Join(' ',args)+"\n"));
+            pipe.Write(Encoding.UTF8.GetBytes(line+"\n"));
         }
         catch (Exception) { }
     }
@@ -47,9 +56,18 @@ internal static class Pipe
                 }
                 var line = Encoding.UTF8.GetString(buffer,0,count).TrimEnd('\n');
                 if (line == "uninstall") remove?.Invoke();
-                else if (Hook.Parse(line.Split(' ')) is {} route) open(route);
+                else if (line.Split('\t') is [var host,var user,var port,var config])
+                    _ = Resolve(new(host,Given(user),Given(port),Given(config)),open);
             }
             catch (Exception e) when (e is IOException or OperationCanceledException) { }
         }
+    }
+
+    static string? Given(string s) => s == "" ? null : s;
+
+    static async Task Resolve(Target target,Action<Route> open)
+    {
+        try { if (await Ssh.Resolve(target) is {} route) open(route); }
+        catch (Exception e) when (e is IOException or OperationCanceledException or Win32Exception) { }
     }
 }

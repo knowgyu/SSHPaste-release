@@ -32,16 +32,39 @@ internal sealed class Ssh : IDisposable
         if (!SetInformationJobObject(job,9,info,info.Length)) throw new Win32Exception();
     }
 
+    static ProcessStartInfo Info() => new(Path.Combine(Environment.SystemDirectory,"OpenSSH","ssh.exe"))
+    {
+        RedirectStandardInput=true, RedirectStandardOutput=true, RedirectStandardError=true,
+        StandardInputEncoding=new UTF8Encoding(false), StandardOutputEncoding=Encoding.UTF8, CreateNoWindow=true,
+        Environment = { [Pipe.Own] = "1" }
+    };
+
+    // 명령에 없던 사용자와 포트를 ssh 설정에서 찾는다. 접속하지 않는다.
+    public static async Task<Route?> Resolve(Target target)
+    {
+        if (Route.Create(target.Host,target.User ?? "user",target.Port ?? "22") is not {} route) return null;
+        if (target is { User: not null, Port: not null }) return route;
+        var info = Info();
+        if (target.Config != null) foreach (var arg in new[]{"-F",target.Config}) info.ArgumentList.Add(arg);
+        if (target.User != null) foreach (var arg in new[]{"-l",target.User}) info.ArgumentList.Add(arg);
+        if (target.Port != null) foreach (var arg in new[]{"-p",target.Port}) info.ArgumentList.Add(arg);
+        foreach (var arg in new[]{"-G",target.Host}) info.ArgumentList.Add(arg);
+        using var p = Process.Start(info)!;
+        using var limit = new CancellationTokenSource(5000);
+        using var stop = limit.Token.Register(() => Kill(p));
+        p.StandardInput.Close();
+        var error = p.StandardError.ReadToEndAsync();
+        var lines = (await p.StandardOutput.ReadToEndAsync()).Split('\n',StringSplitOptions.TrimEntries);
+        await error;
+        string Value(string key) => lines.FirstOrDefault(s => s.StartsWith(key+" "))?[(key.Length+1)..] ?? "";
+        return Route.Create(target.Host,Value("user"),Value("port"));
+    }
+
     Process Start(Route route, params string[] args)
     {
-        var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"OpenSSH","ssh.exe"))
-        {
-            RedirectStandardInput=true, RedirectStandardOutput=true, RedirectStandardError=true,
-            StandardInputEncoding=new UTF8Encoding(false), StandardOutputEncoding=Encoding.UTF8, CreateNoWindow=true
-        };
+        var info = Info();
         foreach (var arg in new[]{"-T","-o","BatchMode=yes","-o","ConnectTimeout=8","-o","RemoteCommand=none","-l",route.User,"-p",route.Port.ToString()}.Concat(args))
             info.ArgumentList.Add(arg);
-        info.Environment[Pipe.Own] = "1";
         var process = launch(info);
         if (!AssignProcessToJobObject(job,process.SafeHandle))
         {
