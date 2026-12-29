@@ -6,12 +6,15 @@ namespace SSHPaste;
 
 internal static class Pipe
 {
+    // SSHPaste가 띄운 ssh의 훅은 사용자의 접속이 아니다.
+    public const string Own = "SSHPASTE_TUNNEL";
     static string Name => "SSHPaste-"+Environment.UserName;
     [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
     static extern bool WaitNamedPipe(string name,uint timeout);
 
     public static void Send(string[] args)
     {
+        if (args[0] == "notify" && Environment.GetEnvironmentVariable(Own) != null) return;
         try
         {
             if (!WaitNamedPipe(@"\\.\pipe\"+Name,50)) return;

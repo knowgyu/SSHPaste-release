@@ -2,7 +2,7 @@
 
 Windows에서 캡처한 이미지를 **SSH로 접속한 Ubuntu 서버의 Claude Code**에 `Alt+V`로 바로 붙여 넣게 해 주는 작은 트레이 도구입니다.
 
-**[⬇ Windows x64 다운로드 (0.1.0)](https://github.com/knowgyu/SSHPaste-release/releases/latest/download/SSHPaste-win-x64.zip)** · [릴리즈 노트와 SHA-256](https://github.com/knowgyu/SSHPaste-release/releases/latest)
+**[⬇ Windows x64 다운로드 (0.1.1)](https://github.com/knowgyu/SSHPaste-release/releases/latest/download/SSHPaste-win-x64.zip)** · [릴리즈 노트와 SHA-256](https://github.com/knowgyu/SSHPaste-release/releases/latest)
 
 ```
 ssh optimus  →  claude  →  (Win+Shift+S로 캡처)  →  Alt+V  →  [Image #1]
@@ -17,7 +17,7 @@ ssh optimus  →  claude  →  (Win+Shift+S로 캡처)  →  Alt+V  →  [Image 
 3. Windows Terminal에서 평소처럼 `ssh 서버이름`으로 접속하고 `claude`를 실행합니다.
 4. 화면을 캡처한 뒤 Claude Code에서 `Alt+V`를 누르면 `[Image #1]`이 붙습니다.
 
-처음 접속한 서버는 준비하는 데 1초 정도 걸립니다. 그 사이에 누른 `Alt+V`는 이미지 없음으로 끝날 수 있으니 한 번 더 눌러 주세요.
+처음 접속한 서버는 준비하는 데 1초 정도 걸립니다. 그 사이에 누른 `Alt+V`는 이미지 없음으로 끝날 수 있으니 한 번 더 눌러 주세요. 그래도 안 되면 서버에서 나갔다가 다시 접속해 보세요. 서버에 `~/.local/bin` 폴더가 없었다면 새로 접속해야 적용되고, tmux는 새 세션을 열어야 합니다.
 
 ## 필요한 것
 
@@ -92,7 +92,7 @@ SSHPaste를 쓰지 않는 동료에게는 `Alt+V`가 지금처럼 "이미지 없
 <details>
 <summary>지원하지 않는 환경</summary>
 
-- 비밀번호를 입력해야 접속되는 서버
+- 비밀번호를 입력해야 접속되는 서버 (트레이 메뉴에 **키 인증 필요**라고 나옵니다)
 - VS Code Remote-SSH, MobaXterm 내장 SSH
 - 중간 서버(ProxyJump)를 거치는 접속에서 같은 계정을 여러 사람이 쓰는 경우
 - 주소로 접속하면서 `-i 키파일`을 따로 지정하는 경우 (기본 키나 `~/.ssh/config`의 키는 됩니다)

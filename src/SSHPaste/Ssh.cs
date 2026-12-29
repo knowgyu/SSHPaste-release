@@ -19,8 +19,12 @@ internal sealed class Ssh : IDisposable
     readonly SafeFileHandle job = CreateJobObject(0,null);
     readonly Func<ProcessStartInfo, Process> launch;
 
-    public Ssh(Func<ProcessStartInfo, Process>? start = null)
+    readonly string? config, copy;
+
+    // config: 사용자의 ssh 설정, copy: 포트 포워딩 줄을 뺀 사본을 둘 자리
+    public Ssh(Func<ProcessStartInfo, Process>? start = null, string? config = null, string? copy = null)
     {
+        (this.config,this.copy) = (config,copy);
         launch = start ?? (info => Process.Start(info)!);
         // JOBOBJECT_EXTENDED_LIMIT_INFORMATION, win-x64, KILL_ON_JOB_CLOSE
         var info = new byte[144];
@@ -35,8 +39,9 @@ internal sealed class Ssh : IDisposable
             RedirectStandardInput=true, RedirectStandardOutput=true, RedirectStandardError=true,
             StandardInputEncoding=new UTF8Encoding(false), StandardOutputEncoding=Encoding.UTF8, CreateNoWindow=true
         };
-        foreach (var arg in new[]{"-T","-o","BatchMode=yes","-o","ConnectTimeout=8","-l",route.User,"-p",route.Port.ToString()}.Concat(args))
+        foreach (var arg in new[]{"-T","-o","BatchMode=yes","-o","ConnectTimeout=8","-o","RemoteCommand=none","-l",route.User,"-p",route.Port.ToString()}.Concat(args))
             info.ArgumentList.Add(arg);
+        info.Environment[Pipe.Own] = "1";
         var process = launch(info);
         if (!AssignProcessToJobObject(job,process.SafeHandle))
         {
@@ -49,7 +54,7 @@ internal sealed class Ssh : IDisposable
 
     public async Task<string> Run(Route route, string script, CancellationToken ct)
     {
-        using var p = Start(route,route.Host,"sh -s");
+        using var p = Start(route,"-o","ClearAllForwardings=yes","-o","LogLevel=ERROR",route.Host,"sh -s");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         using var stop = timeout.Token.Register(() => Kill(p));
@@ -58,15 +63,16 @@ internal sealed class Ssh : IDisposable
         await p.StandardInput.WriteAsync(script.Replace("\r","") + "\n");
         p.StandardInput.Close();
         await p.WaitForExitAsync();
-        await error;
+        bool denied = (await error).Contains("Permission denied (");
+        if (p.ExitCode == 255 && denied) throw new RemoteFailure(RemoteFailure.Denied);
         if (p.ExitCode != 0) throw new RemoteFailure(p.ExitCode);
         return (await output).TrimEnd('\r','\n');
     }
 
     public async Task Forward(Route route, string socket, int port, Action ready, CancellationToken ct)
     {
-        using var p = Start(route,"-v","-N","-o","ExitOnForwardFailure=yes","-o","ServerAliveInterval=15",
-            "-o","ServerAliveCountMax=3","-R",$"{socket}:127.0.0.1:{port}",route.Host);
+        using var p = Start(route,[..WithoutForwards(),"-v","-N","-o","ExitOnForwardFailure=yes","-o","ServerAliveInterval=15",
+            "-o","ServerAliveCountMax=3","-R",$"{socket}:127.0.0.1:{port}",route.Host]);
         using var stop = ct.Register(() => Kill(p));
         p.StandardInput.Close();
         var drain = p.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
@@ -81,6 +87,16 @@ internal sealed class Ssh : IDisposable
         if (blocked) throw new RemoteFailure(14);
     }
 
+    string[] WithoutForwards()
+    {
+        if (config == null || copy == null) return [];
+        var (text,encoding) = Config.Read(config);
+        var changed = Hook.WithoutForwards(text);
+        if (changed == text) return [];
+        File.WriteAllBytes(copy,encoding.GetBytes(changed));
+        return ["-F",copy];
+    }
+
     static void Kill(Process p)
     {
         try { if (!p.HasExited) p.Kill(); }
@@ -92,5 +108,6 @@ internal sealed class Ssh : IDisposable
 
 internal sealed class RemoteFailure(int code) : Exception
 {
+    public const int Denied = 1000, Unprepared = 30;
     public int Code => code;
 }

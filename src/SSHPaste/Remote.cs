@@ -37,10 +37,21 @@ internal sealed class Remote(string folder, Ssh ssh, TimeProvider clock)
 
     public async Task<Entry> Prepare(Route route, string token, CancellationToken ct)
     {
+        var known = Load().GetValueOrDefault(route.Key);
+        try { return await Prepare(route,token,known,ct); }
+        // 준비했던 서버에서 xclip이 사라졌으면(홈 초기화, 다른 PC에서 제거) 다시 준비한다.
+        catch (RemoteFailure e) when (known != null && e.Code == RemoteFailure.Unprepared)
+        {
+            return await Prepare(route,token,null,ct);
+        }
+    }
+
+    async Task<Entry> Prepare(Route route, string token, Entry? known, CancellationToken ct)
+    {
         var common = Script("common");
         var script = common;
-        var known = Load().GetValueOrDefault(route.Key);
-        if (known == null)
+        if (known != null) script += $"[ -e \"$shim\" ] || exit {RemoteFailure.Unprepared}\n";
+        else
         {
             var snapshot = await ssh.Run(route, common + "if [ -e \"$shim\" ]; then owned || exit 20; fi\nsnapshot", ct);
             var edit = Bindings.Plan(snapshot == "-" ? null : Encoding.UTF8.GetString(Convert.FromBase64String(snapshot)),false);

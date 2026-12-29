@@ -6,11 +6,12 @@ internal sealed class Tunnels(Ssh ssh, Remote remote, Func<string,LocalServer> s
     Action<Route,string> status, Action<Route,int> warn, TimeProvider clock) : IDisposable
 {
     readonly Dictionary<string,CancellationTokenSource> active = [];
-    readonly HashSet<string> blocked = [];
+    readonly HashSet<(string,int)> warned = [];
 
     public void Open(Route route)
     {
-        if (active.ContainsKey(route.Key) || blocked.Contains(route.Key)) return;
+        // 사용자가 다시 접속했다면 지금은 닿는다는 뜻이니 기다리던 재시도를 바로 한다.
+        if (active.ContainsKey(route.Key)) { Wake(); return; }
         var stop = new CancellationTokenSource();
         active.Add(route.Key,stop);
         _ = Maintain(route,stop.Token);
@@ -23,7 +24,23 @@ internal sealed class Tunnels(Ssh ssh, Remote remote, Func<string,LocalServer> s
         retry = new();
     }
 
-    CancellationTokenSource retry = new();
+    // 절전 뒤의 통로는 끊긴 것을 45초 동안 모를 수 있어서 새로 연다.
+    public void Resume()
+    {
+        var old = session;
+        session = new();
+        old.Cancel();
+        Wake();
+    }
+
+    CancellationTokenSource retry = new(), session = new();
+
+    // 사용자가 다시 접속하면 Open이 새로 시작한다.
+    void Stop(Route route, string text)
+    {
+        if (active.Remove(route.Key,out var stop)) stop.Dispose();
+        status(route,text);
+    }
 
     async Task Maintain(Route route, CancellationToken ct)
     {
@@ -36,17 +53,29 @@ internal sealed class Tunnels(Ssh ssh, Remote remote, Func<string,LocalServer> s
                 status(route,"준비 중");
                 var entry = await remote.Prepare(route,local.Token,ct);
                 string socket = $"{entry.Home}/.cache/sshpaste/clip-{entry.Ip}.sock";
+                using var open = CancellationTokenSource.CreateLinkedTokenSource(ct,session.Token);
                 await ssh.Forward(route,socket,local.Port,() =>
                 {
                     failures = 0;
                     status(route,"연결됨");
-                },ct);
+                },open.Token);
             }
             catch (RemoteFailure e) when (e.Code is 14 or 20 or 23 or 10)
             {
-                blocked.Add(route.Key);
-                status(route,"오류");
-                warn(route,e.Code);
+                Stop(route,"오류");
+                if (warned.Add((route.Key,e.Code))) warn(route,e.Code);
+                return;
+            }
+            catch (RemoteFailure e) when (e.Code == RemoteFailure.Denied)
+            {
+                Stop(route,"키 인증 필요");
+                return;
+            }
+            // GitHub처럼 셸이 없는 곳이나 닿지 않는 새 주소를 끝없이 두드리지 않는다.
+            catch (Exception e) when (!ct.IsCancellationRequested && !remote.Load().ContainsKey(route.Key) &&
+                (failures >= 5 || e is RemoteFailure { Code: > 0 and not 255 }))
+            {
+                Stop(route,"연결 안 됨");
                 return;
             }
             catch (Exception) when (!ct.IsCancellationRequested) { }

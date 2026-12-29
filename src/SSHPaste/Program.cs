@@ -51,7 +51,7 @@ internal sealed class Tray : ApplicationContext
                 $"{host}에 이미지 보냄 ({(size + 1023) / 1024} KB)", ToolTipIcon.Info);
         }));
 
-    readonly Ssh ssh = new();
+    readonly Ssh ssh = Installation.Ssh();
     readonly Tunnels tunnels;
     readonly Remote remote;
     readonly Dictionary<string,ToolStripItem> states = [];
@@ -80,7 +80,7 @@ internal sealed class Tray : ApplicationContext
 
     void Power(object sender, PowerModeChangedEventArgs e)
     {
-        if (e.Mode == PowerModes.Resume) Wake(sender,e);
+        if (e.Mode == PowerModes.Resume) ui.BeginInvoke(tunnels.Resume);
     }
 
     void Wake(object? sender, EventArgs e) => ui.BeginInvoke(tunnels.Wake);
@@ -112,7 +112,9 @@ internal sealed class Tray : ApplicationContext
                 MessageBoxButtons.YesNo) == DialogResult.Yes;
             File.WriteAllText(choice,agree ? "yes" : "no");
         }
-        if (File.ReadAllText(choice) == "yes") Installation.Hook.Change(true);
+        bool hooked = true;
+        try { if (File.ReadAllText(choice) == "yes") Installation.Hook.Change(true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { hooked = false; }
         if (first || startup.Enabled) startup.Enabled = true;
         var login = new ToolStripMenuItem("자동 시작") { Checked = startup.Enabled, CheckOnClick = true };
         login.CheckedChanged += (_,_) => startup.Enabled = login.Checked;
@@ -130,6 +132,7 @@ internal sealed class Tray : ApplicationContext
         menu.Items.Add("끝내기", null, (_, _) => ExitThread());
         icon.ContextMenuStrip = menu;
         icon.Visible = true;
+        if (!hooked) icon.ShowBalloonTip(2000,"SSHPaste","SSH 설정을 바꾸지 못했습니다.",ToolTipIcon.Warning);
     }
 
     protected override void Dispose(bool disposing)

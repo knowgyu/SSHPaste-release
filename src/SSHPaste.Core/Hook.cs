@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace SSHPaste.Core;
 
 public static class Hook
@@ -6,9 +8,10 @@ public static class Hook
 
     public static string Remove(string text)
     {
-        int start = text.StartsWith('\ufeff') ? 1 : 0;
-        if (!text.AsSpan(start).StartsWith(Begin+"\n") && !text.AsSpan(start).StartsWith(Begin+"\r\n"))
-            return text;
+        // 다른 도구나 사용자가 블록 위에 내용을 더했을 수 있어서 맨 위가 아니어도 찾는다.
+        var begin = Regex.Match(text,@"(?<=^|\n|^\ufeff)"+Begin+@"\r?\n");
+        if (!begin.Success) return text;
+        int start = begin.Index;
         int end = text.IndexOf("\n"+End,start,StringComparison.Ordinal);
         if (end < 0) return text;
         end += End.Length + 1;
@@ -27,6 +30,11 @@ public static class Hook
         return body.Insert(body.StartsWith('\ufeff') ? 1 : 0,
             string.Join(nl,Begin,command,"Match all",End,""));
     }
+
+    // 사용자가 자기 접속에 걸어 둔 포트를 통로가 같이 잡지 않게 한다.
+    public static string WithoutForwards(string text) => Regex.Replace(text,
+        @"^[ \t]*(LocalForward|RemoteForward|DynamicForward)[ \t=][^\n]*(\n|\z)","",
+        RegexOptions.Multiline | RegexOptions.IgnoreCase);
 
     public static Route? Parse(string[] args)
     {
