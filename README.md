@@ -2,7 +2,7 @@
 
 Windows에서 캡처한 이미지를 **SSH로 접속한 Ubuntu 서버의 Claude Code**에 `Alt+V`로 바로 붙여 넣게 해 주는 작은 트레이 도구입니다.
 
-**[⬇ Windows x64 다운로드 (0.1.3)](https://github.com/knowgyu/SSHPaste-release/releases/latest/download/SSHPaste-win-x64.zip)** · [릴리즈 노트와 SHA-256](https://github.com/knowgyu/SSHPaste-release/releases/latest)
+**[⬇ Windows x64 다운로드 (0.1.4)](https://github.com/knowgyu/SSHPaste-release/releases/latest/download/SSHPaste-win-x64.zip)** · [릴리즈 노트와 SHA-256](https://github.com/knowgyu/SSHPaste-release/releases/latest)
 
 ```
 ssh optimus  →  claude  →  (Win+Shift+S로 캡처)  →  Alt+V  →  [Image #1]
@@ -13,7 +13,7 @@ ssh optimus  →  claude  →  (Win+Shift+S로 캡처)  →  Alt+V  →  [Image 
 ## 바로 써보기
 
 1. ZIP을 개인 폴더(예: `%LOCALAPPDATA%\Programs`)에 풀고 `SSHPaste\SSHPaste.exe`를 실행합니다.
-2. 처음 한 번 "SSH 설정에 접속 알림 훅을 추가할까요?"라고 묻습니다. **예**를 누르세요. 트레이에 아이콘이 생기고, 다음부터는 Windows를 켤 때 자동으로 실행됩니다.
+2. 처음 한 번 SSH 설정에 두 줄을 추가해도 되는지 묻습니다. **예**를 누르세요. 트레이에 아이콘이 생기고, 다음부터는 Windows를 켤 때 자동으로 실행됩니다.
 3. Windows Terminal이나 PowerShell 창에서 평소처럼 `ssh 서버이름`으로 접속하고 `claude`를 실행합니다.
 4. 화면을 캡처한 뒤 Claude Code에서 `Alt+V`를 누르면 `[Image #1]`이 붙습니다.
 
@@ -78,7 +78,7 @@ SSHPaste를 쓰지 않는 동료에게는 `Alt+V`가 지금처럼 "이미지 없
 <details>
 <summary>어떤 이미지가 되나요?</summary>
 
-클립보드에 **그림**이 들어 있으면 됩니다. 캡처 도구, 브라우저의 "이미지 복사", PowerPoint 도형 복사 모두 됩니다. 탐색기에서 이미지 **파일**을 `Ctrl+C`한 경우는 클립보드에 그림이 아니라 파일 경로가 들어가서 아직 지원하지 않습니다.
+클립보드에 **그림**이 들어 있으면 됩니다. 캡처 도구, 브라우저의 "이미지 복사", PowerPoint 도형 복사 모두 됩니다. 탐색기에서 그림 **파일** 하나를 `Ctrl+C`한 것도 됩니다(PNG, JPG, BMP, GIF). 큰 그림은 긴 쪽을 2000픽셀로 줄여 보냅니다.
 
 </details>
 

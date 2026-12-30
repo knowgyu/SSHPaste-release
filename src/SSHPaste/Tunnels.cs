@@ -49,12 +49,13 @@ internal sealed class Tunnels(Ssh ssh, Remote remote, Func<string,LocalServer> s
         using var local = serve(route.Host);
         while (!ct.IsCancellationRequested)
         {
+            // 절전에서 깨면 준비 중이던 접속도 버리고 바로 새로 시작한다.
+            using var open = CancellationTokenSource.CreateLinkedTokenSource(ct,session.Token);
             try
             {
                 status(route,"준비 중");
-                var entry = await remote.Prepare(route,local.Token,ct);
+                var entry = await remote.Prepare(route,local.Token,open.Token);
                 string socket = $"{entry.Home}/.cache/sshpaste/clip-{entry.Ip}.sock";
-                using var open = CancellationTokenSource.CreateLinkedTokenSource(ct,session.Token);
                 await ssh.Forward(route,socket,local.Port,() =>
                 {
                     failures = 0;
@@ -74,7 +75,7 @@ internal sealed class Tunnels(Ssh ssh, Remote remote, Func<string,LocalServer> s
                 return;
             }
             // GitHub처럼 셸이 없는 곳이나 닿지 않는 새 주소를 끝없이 두드리지 않는다.
-            catch (Exception e) when (!ct.IsCancellationRequested && !remote.Load().ContainsKey(route.Key) &&
+            catch (Exception e) when (!open.IsCancellationRequested && !remote.Load().ContainsKey(route.Key) &&
                 (failures >= 5 || e is RemoteFailure { Code: > 0 and not 255 }))
             {
                 Stop(route,"연결 안 됨");
@@ -83,6 +84,7 @@ internal sealed class Tunnels(Ssh ssh, Remote remote, Func<string,LocalServer> s
             catch (Exception) when (!ct.IsCancellationRequested) { }
             catch (Exception) { return; }
             if (ct.IsCancellationRequested) return;
+            if (open.IsCancellationRequested) { failures = 0; continue; }
             status(route,"재시도 중");
             using var delay = CancellationTokenSource.CreateLinkedTokenSource(ct,retry.Token);
             try { await Task.Delay(TimeSpan.FromSeconds(Route.Delay(failures++)),clock,delay.Token); }
