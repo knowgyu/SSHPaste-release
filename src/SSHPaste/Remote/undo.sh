@@ -7,7 +7,7 @@ marker=$base/alt-v
 [ -f "$marker" ] && [ ! -L "$marker" ] || exit 0
 [ "$edit" = Remove ] && [ "$(snapshot)" = "$expected" ] || exit 0
 if command -v python3 >/dev/null; then
-    python3 - "$keys" "$marker" <<'PY'
+    python3 -I - "$keys" "$marker" <<'PY'
 import json, os, pathlib, sys, tempfile
 path, marker = map(pathlib.Path,sys.argv[1:])
 kind = marker.read_text().strip()

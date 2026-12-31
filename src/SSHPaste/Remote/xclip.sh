@@ -42,7 +42,8 @@ if command -v curl >/dev/null; then
         -w '%{stderr}%{http_code}' "http://localhost/$route" 2>&1 >&3) || exit 1
     [ "$status" = 200 ] || exit 1
 elif command -v python3 >/dev/null; then
-    python3 - "$sock" "$route" "$base/token-$ip" <<'PY' || exit 1
+    # -I: 지금 폴더(작업 중인 저장소)에 있는 socket.py 같은 파일을 부르지 않는다.
+    python3 -I - "$sock" "$route" "$base/token-$ip" <<'PY' || exit 1
 import http.client, signal, socket, sys
 signal.alarm(3)
 s = socket.socket(socket.AF_UNIX)

@@ -24,7 +24,7 @@ internal static class Pipe
             if (notify)
             {
                 if (Caller.Find() is not {} target) return;
-                line = string.Join('\t',target.Host,target.User,target.Port,target.Config);
+                line = string.Join('\t',target.Host,target.User,target.Port,target.Config,target.Command ? "command" : "");
                 if (line.Contains('\n')) return;
             }
             using var pipe = new NamedPipeClientStream(".",Name,PipeDirection.Out,PipeOptions.CurrentUserOnly);
@@ -56,10 +56,15 @@ internal static class Pipe
                 }
                 var line = Encoding.UTF8.GetString(buffer,0,count).TrimEnd('\n');
                 if (line == "uninstall") remove?.Invoke();
-                else if (line.Split('\t') is [var host,var user,var port,var config])
-                    _ = Resolve(new(host,Given(user),Given(port),Given(config)),open);
+                else if (line.Split('\t') is [var host,var user,var port,var config,var command])
+                    _ = Resolve(new(host,Given(user),Given(port),Given(config),command != ""),open);
             }
-            catch (Exception e) when (e is IOException or OperationCanceledException) { }
+            catch (OperationCanceledException) { }
+            // 파이프를 만들지 못하는 동안 쉬지 않고 다시 시도하지 않는다.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(1000,ct).ContinueWith(_ => { },TaskScheduler.Current);
+            }
         }
     }
 

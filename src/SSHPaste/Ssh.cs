@@ -40,10 +40,11 @@ internal sealed class Ssh : IDisposable
     };
 
     // 명령에 없던 사용자와 포트를 ssh 설정에서 찾는다. 접속하지 않는다.
+    // 사람이 터미널로 들어간 접속이 아니면 null이다. git clone한 서버에까지 클립보드 통로를 열지 않는다.
     public static async Task<Route?> Resolve(Target target)
     {
         if (Route.Create(target.Host,target.User ?? "user",target.Port ?? "22") is not {} route) return null;
-        if (target is { User: not null, Port: not null }) return route;
+        if (target is { User: not null, Port: not null, Command: false }) return route;
         var info = Info();
         if (target.Config != null) foreach (var arg in new[]{"-F",target.Config}) info.ArgumentList.Add(arg);
         if (target.User != null) foreach (var arg in new[]{"-l",target.User}) info.ArgumentList.Add(arg);
@@ -57,13 +58,16 @@ internal sealed class Ssh : IDisposable
         var lines = (await p.StandardOutput.ReadToEndAsync()).Split('\n',StringSplitOptions.TrimEntries);
         await error;
         string Value(string key) => lines.FirstOrDefault(s => s.StartsWith(key+" "))?[(key.Length+1)..] ?? "";
+        if (target.Command && !Target.Terminal(Value("requesttty"))) return null;
         return Route.Create(target.Host,Value("user"),Value("port"));
     }
 
     Process Start(Route route, params string[] args)
     {
         var info = Info();
-        foreach (var arg in new[]{"-T","-o","BatchMode=yes","-o","ConnectTimeout=8","-o","RemoteCommand=none","-l",route.User,"-p",route.Port.ToString()}.Concat(args))
+        foreach (var arg in new[]{"-T","-o","BatchMode=yes","-o","ConnectTimeout=8","-o","RemoteCommand=none",
+            // 뒤에서 여는 접속에는 사용자의 키 에이전트나 화면을 빌려주지 않는다.
+            "-o","ForwardAgent=no","-o","ForwardX11=no","-o","PermitLocalCommand=no","-l",route.User,"-p",route.Port.ToString()}.Concat(args))
             info.ArgumentList.Add(arg);
         var process = launch(info);
         if (!AssignProcessToJobObject(job,process.SafeHandle))
@@ -81,8 +85,8 @@ internal sealed class Ssh : IDisposable
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
         using var stop = timeout.Token.Register(() => Kill(p));
-        var output = p.StandardOutput.ReadToEndAsync();
-        var error = p.StandardError.ReadToEndAsync();
+        var output = Read(p,p.StandardOutput);
+        var error = Read(p,p.StandardError);
         await p.StandardInput.WriteAsync(script.Replace("\r","") + "\n");
         p.StandardInput.Close();
         await p.WaitForExitAsync();
@@ -90,6 +94,21 @@ internal sealed class Ssh : IDisposable
         if (p.ExitCode == 255 && denied) throw new RemoteFailure(RemoteFailure.Denied);
         if (p.ExitCode != 0) throw new RemoteFailure(p.ExitCode);
         return (await output).TrimEnd('\r','\n');
+    }
+
+    // 서버가 끝없이 보내도 메모리를 다 쓰지 않는다.
+    const int MaxOutput = 1 << 20;
+
+    static async Task<string> Read(Process p, StreamReader reader)
+    {
+        var text = new StringBuilder();
+        var buffer = new char[4096];
+        while (await reader.ReadAsync(buffer) is > 0 and var n)
+        {
+            if (text.Length + n > MaxOutput) { Kill(p); break; }
+            text.Append(buffer,0,n);
+        }
+        return text.ToString();
     }
 
     public async Task Forward(Route route, string socket, int port, Action ready, CancellationToken ct)
